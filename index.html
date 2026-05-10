@@ -1,0 +1,837 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>REEL · Screen Recorder</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght,SOFT@0,9..144,300..900,0..100;1,9..144,300..900,0..100&family=JetBrains+Mono:wght@300;400;500;600&family=Geist:wght@300;400;500;600&display=swap" rel="stylesheet">
+<style>
+:root {
+  --bg: #0a0a0a;
+  --surface: #131313;
+  --surface-2: #1a1a1a;
+  --border: #262626;
+  --border-bright: #3a3a3a;
+  --text: #f5f1e8;
+  --text-dim: #8a8580;
+  --text-faint: #555;
+  --record: #ff2d20;
+  --record-glow: rgba(255, 45, 32, 0.5);
+  --live: #ff8a00;
+  --good: #6cd36c;
+}
+
+* { box-sizing: border-box; margin: 0; padding: 0; }
+
+html, body {
+  background: var(--bg);
+  color: var(--text);
+  font-family: 'Geist', sans-serif;
+  min-height: 100vh;
+  -webkit-font-smoothing: antialiased;
+}
+
+body {
+  background-image:
+    radial-gradient(ellipse at top, rgba(255, 45, 32, 0.04) 0%, transparent 55%),
+    radial-gradient(ellipse at bottom, rgba(255, 138, 0, 0.025) 0%, transparent 55%);
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 32px 20px;
+}
+
+body::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.6'/%3E%3C/svg%3E");
+  opacity: 0.05;
+  z-index: 1;
+  mix-blend-mode: overlay;
+}
+
+.app { position: relative; z-index: 2; width: 100%; max-width: 880px; }
+
+.bezel {
+  background: linear-gradient(180deg, var(--surface) 0%, var(--surface-2) 100%);
+  border: 1px solid var(--border);
+  border-radius: 24px;
+  padding: 36px;
+  box-shadow:
+    0 50px 100px -20px rgba(0,0,0,0.6),
+    0 30px 60px -30px rgba(0,0,0,0.6),
+    inset 0 1px 0 rgba(255,255,255,0.04);
+}
+
+.topbar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding-bottom: 24px;
+  border-bottom: 1px solid var(--border);
+  margin-bottom: 32px;
+}
+
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 11px;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  color: var(--text-dim);
+}
+
+.led {
+  width: 8px; height: 8px; border-radius: 50%;
+  background: var(--text-faint);
+  transition: all 0.2s;
+}
+.led.standby { background: var(--text-dim); }
+.led.recording {
+  background: var(--record);
+  box-shadow: 0 0 12px var(--record-glow);
+  animation: pulse 1.2s ease-in-out infinite;
+}
+.led.done { background: var(--good); box-shadow: 0 0 8px rgba(108, 211, 108, 0.5); }
+
+@keyframes pulse {
+  0%, 100% { opacity: 1; transform: scale(1); }
+  50% { opacity: 0.45; transform: scale(0.85); }
+}
+
+.meta {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 11px;
+  letter-spacing: 0.18em;
+  color: var(--text-faint);
+  text-transform: uppercase;
+}
+
+.headline {
+  font-family: 'Fraunces', serif;
+  font-variation-settings: 'opsz' 144, 'SOFT' 50;
+  font-weight: 300;
+  font-size: clamp(40px, 7vw, 72px);
+  line-height: 0.95;
+  letter-spacing: -0.025em;
+  margin-bottom: 8px;
+}
+.headline .em { font-style: italic; color: var(--text-dim); }
+
+.subhead {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 12px;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: var(--text-faint);
+  margin-bottom: 36px;
+}
+
+.stage {
+  position: relative;
+  background: #050505;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  aspect-ratio: 16/9;
+  overflow: hidden;
+  margin-bottom: 28px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.stage video {
+  width: 100%; height: 100%;
+  object-fit: contain;
+  background: #000;
+  display: block;
+}
+
+.stage-empty {
+  color: var(--text-faint);
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 11px;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  text-align: center;
+  padding: 24px;
+}
+.stage-empty .glyph {
+  font-family: 'Fraunces', serif;
+  font-style: italic;
+  font-size: 72px;
+  line-height: 1;
+  color: var(--text-faint);
+  margin-bottom: 18px;
+  display: block;
+  font-weight: 300;
+}
+
+.rec-overlay {
+  position: absolute;
+  top: 16px; left: 16px;
+  display: none;
+  align-items: center;
+  gap: 8px;
+  background: rgba(0,0,0,0.65);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  padding: 6px 12px;
+  border-radius: 99px;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 11px;
+  letter-spacing: 0.18em;
+  color: var(--record);
+}
+.rec-overlay .dot {
+  width: 8px; height: 8px;
+  background: var(--record);
+  border-radius: 50%;
+  animation: pulse 1.2s ease-in-out infinite;
+}
+.recording .rec-overlay { display: flex; }
+
+.telemetry {
+  display: grid;
+  grid-template-columns: 1fr 1.4fr;
+  gap: 24px;
+  margin-bottom: 32px;
+  padding: 22px 26px;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+}
+
+.telem { display: flex; flex-direction: column; gap: 10px; }
+
+.telem-label {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 10px;
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+  color: var(--text-faint);
+}
+
+.timer {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 32px;
+  font-weight: 400;
+  letter-spacing: 0.04em;
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+  transition: color 0.3s;
+}
+.timer.recording { color: var(--record); }
+
+.meter {
+  display: flex;
+  gap: 3px;
+  align-items: flex-end;
+  height: 40px;
+}
+.meter .bar {
+  flex: 1;
+  background: var(--border);
+  border-radius: 1px;
+  height: 18%;
+  transition: height 0.06s ease-out, background 0.06s;
+}
+.meter .bar.on   { background: var(--good); }
+.meter .bar.warn { background: var(--live); }
+.meter .bar.peak { background: var(--record); }
+
+.controls {
+  display: flex;
+  gap: 14px;
+  align-items: stretch;
+  flex-wrap: wrap;
+}
+
+.btn-record {
+  flex: 1;
+  min-width: 220px;
+  height: 64px;
+  background: linear-gradient(180deg, #1f1f1f, #161616);
+  border: 1px solid var(--border-bright);
+  border-radius: 12px;
+  color: var(--text);
+  font-family: 'Geist', sans-serif;
+  font-size: 13px;
+  font-weight: 500;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  transition: all 0.2s;
+}
+.btn-record:hover { border-color: var(--text-dim); transform: translateY(-1px); }
+.btn-record:active { transform: translateY(0); }
+
+.btn-record .knob {
+  width: 18px; height: 18px;
+  border-radius: 50%;
+  background: var(--record);
+  box-shadow: 0 0 16px var(--record-glow);
+  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+}
+.recording .btn-record .knob {
+  border-radius: 3px;
+  width: 14px; height: 14px;
+}
+
+.toggle-group { display: flex; gap: 8px; }
+
+.toggle {
+  height: 64px;
+  padding: 0 18px;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  color: var(--text-dim);
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 11px;
+  letter-spacing: 0.15em;
+  text-transform: uppercase;
+  cursor: pointer;
+  transition: all 0.2s;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.toggle .indicator {
+  width: 9px; height: 9px;
+  border-radius: 50%;
+  background: var(--text-faint);
+  transition: all 0.2s;
+}
+.toggle.on { color: var(--text); border-color: var(--border-bright); }
+.toggle.on .indicator {
+  background: var(--good);
+  box-shadow: 0 0 8px rgba(108, 211, 108, 0.5);
+}
+.toggle:hover:not(:disabled) { border-color: var(--text-dim); }
+.toggle:disabled { opacity: 0.4; cursor: not-allowed; }
+
+.result {
+  display: none;
+  margin-top: 24px;
+  padding: 20px 22px;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  gap: 16px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+.result.show { display: flex; }
+
+.result-info {
+  flex: 1;
+  min-width: 200px;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 11px;
+  letter-spacing: 0.08em;
+  color: var(--text-dim);
+  line-height: 1.6;
+}
+.result-info strong { color: var(--text); font-weight: 500; }
+
+.btn {
+  height: 44px;
+  padding: 0 20px;
+  background: transparent;
+  border: 1px solid var(--border-bright);
+  border-radius: 8px;
+  color: var(--text);
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 11px;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  cursor: pointer;
+  transition: all 0.2s;
+}
+.btn:hover { background: var(--surface-2); border-color: var(--text-dim); }
+.btn.primary { background: var(--text); color: var(--bg); border-color: var(--text); }
+.btn.primary:hover { background: #fff; border-color: #fff; }
+
+.error {
+  display: none;
+  margin-top: 16px;
+  padding: 12px 16px;
+  background: rgba(255, 45, 32, 0.08);
+  border: 1px solid rgba(255, 45, 32, 0.3);
+  border-radius: 8px;
+  color: var(--record);
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 11px;
+  letter-spacing: 0.05em;
+  line-height: 1.5;
+}
+.error.show { display: block; }
+
+.footer {
+  margin-top: 24px;
+  text-align: center;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 10px;
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+  color: var(--text-faint);
+}
+
+@keyframes fadeUp {
+  from { opacity: 0; transform: translateY(10px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+.bezel > * { animation: fadeUp 0.7s cubic-bezier(0.2, 0.8, 0.2, 1) backwards; }
+.bezel > *:nth-child(1) { animation-delay: 0.05s; }
+.bezel > *:nth-child(2) { animation-delay: 0.15s; }
+.bezel > *:nth-child(3) { animation-delay: 0.25s; }
+.bezel > *:nth-child(4) { animation-delay: 0.35s; }
+.bezel > *:nth-child(5) { animation-delay: 0.45s; }
+.bezel > *:nth-child(6) { animation-delay: 0.55s; }
+.bezel > *:nth-child(7) { animation-delay: 0.65s; }
+
+@media (max-width: 640px) {
+  .bezel { padding: 24px 20px; border-radius: 18px; }
+  .telemetry { grid-template-columns: 1fr; gap: 18px; }
+  .controls { flex-direction: column; }
+  .btn-record { min-width: 0; width: 100%; }
+  .toggle-group { width: 100%; }
+  .toggle { flex: 1; padding: 0 12px; justify-content: center; }
+  .timer { font-size: 28px; }
+}
+</style>
+</head>
+<body>
+<div class="app" id="app">
+  <div class="bezel">
+    <div class="topbar">
+      <div class="brand">
+        <span class="led standby" id="led"></span>
+        <span id="status">Standby</span>
+      </div>
+      <div class="meta" id="meta">REEL · 01 · WEBM</div>
+    </div>
+
+    <h1 class="headline">Capture<br><span class="em">the moment.</span></h1>
+    <p class="subhead">Browser-native screen recorder · video + audio · stays on your device</p>
+
+    <div class="stage" id="stage">
+      <video id="video" playsinline muted style="display: none;"></video>
+      <div class="stage-empty" id="empty">
+        <span class="glyph">⊙</span>
+        Press record to begin · choose a screen, window, or tab
+      </div>
+      <div class="rec-overlay">
+        <span class="dot"></span><span>REC</span>
+      </div>
+    </div>
+
+    <div class="telemetry">
+      <div class="telem">
+        <span class="telem-label">Elapsed</span>
+        <span class="timer" id="timer">00:00:00</span>
+      </div>
+      <div class="telem">
+        <span class="telem-label">Audio Level</span>
+        <div class="meter" id="meter"></div>
+      </div>
+    </div>
+
+    <div class="controls">
+      <button class="btn-record" id="recordBtn">
+        <span class="knob"></span>
+        <span id="recordLabel">Begin Recording</span>
+      </button>
+      <div class="toggle-group">
+        <button class="toggle on" id="micToggle">
+          <span class="indicator"></span><span>Mic</span>
+        </button>
+        <button class="toggle on" id="sysToggle">
+          <span class="indicator"></span><span>System</span>
+        </button>
+      </div>
+    </div>
+
+    <div class="error" id="error"></div>
+
+    <div class="result" id="result">
+      <div class="result-info">
+        <strong id="resultName">recording.webm</strong><br>
+        <span id="resultMeta">Ready to download</span>
+      </div>
+      <button class="btn" id="newBtn">New Recording</button>
+      <button class="btn primary" id="downloadBtn">Download</button>
+    </div>
+  </div>
+
+  <div class="footer">No data leaves your browser · entirely local capture</div>
+</div>
+
+<script>
+(function () {
+  const $ = (id) => document.getElementById(id);
+  const app = $('app'), led = $('led'), status = $('status');
+  const video = $('video'), empty = $('empty');
+  const timer = $('timer'), meter = $('meter');
+  const recordBtn = $('recordBtn'), recordLabel = $('recordLabel');
+  const micToggle = $('micToggle'), sysToggle = $('sysToggle');
+  const error = $('error'), result = $('result');
+  const resultName = $('resultName'), resultMeta = $('resultMeta');
+  const newBtn = $('newBtn'), downloadBtn = $('downloadBtn');
+  const meta = $('meta');
+
+  // Build meter bars
+  const BAR_COUNT = 22;
+  for (let i = 0; i < BAR_COUNT; i++) {
+    const b = document.createElement('div');
+    b.className = 'bar';
+    meter.appendChild(b);
+  }
+  const meterBars = meter.querySelectorAll('.bar');
+
+  let state = 'idle';
+  let displayStream = null, micStream = null, combinedStream = null;
+  let mediaRecorder = null, chunks = [];
+  let startTs = 0, timerInterval = null;
+  let audioCtx = null, analyser = null, animFrame = null;
+  let recordedBlob = null, recordedUrl = null;
+  let recordingCount = 1;
+  let useMic = true, useSys = true;
+  let chosenMime = '';
+
+  function setError(msg) {
+    if (!msg) { error.classList.remove('show'); error.textContent = ''; return; }
+    error.textContent = msg;
+    error.classList.add('show');
+  }
+
+  function setState(s) {
+    state = s;
+    app.classList.remove('recording', 'done');
+    led.className = 'led';
+    micToggle.disabled = sysToggle.disabled = (s === 'recording');
+    if (s === 'idle') {
+      led.classList.add('standby');
+      status.textContent = 'Standby';
+      recordLabel.textContent = 'Begin Recording';
+      timer.classList.remove('recording');
+    } else if (s === 'recording') {
+      app.classList.add('recording');
+      led.classList.add('recording');
+      status.textContent = 'Recording';
+      recordLabel.textContent = 'Stop Recording';
+      timer.classList.add('recording');
+    } else if (s === 'done') {
+      app.classList.add('done');
+      led.classList.add('done');
+      status.textContent = 'Complete';
+      recordLabel.textContent = 'Begin New Recording';
+      timer.classList.remove('recording');
+    }
+  }
+
+  function fmtTime(ms) {
+    const s = Math.floor(ms / 1000);
+    const h = Math.floor(s / 3600).toString().padStart(2, '0');
+    const m = Math.floor((s % 3600) / 60).toString().padStart(2, '0');
+    const sec = (s % 60).toString().padStart(2, '0');
+    return `${h}:${m}:${sec}`;
+  }
+
+  function fmtSize(bytes) {
+    if (bytes < 1024) return bytes + ' B';
+    if (bytes < 1024 * 1024) return (bytes / 1024).toFixed(1) + ' KB';
+    return (bytes / 1024 / 1024).toFixed(2) + ' MB';
+  }
+
+  function pickMimeType() {
+    const candidates = [
+      'video/webm;codecs=vp9,opus',
+      'video/webm;codecs=vp8,opus',
+      'video/webm;codecs=h264,opus',
+      'video/webm',
+      'video/mp4'
+    ];
+    for (const c of candidates) {
+      if (window.MediaRecorder && MediaRecorder.isTypeSupported(c)) return c;
+    }
+    return '';
+  }
+
+  function resetMeter() {
+    meterBars.forEach(b => { b.className = 'bar'; b.style.height = '18%'; });
+  }
+
+  function drawMeter() {
+    if (!analyser) return;
+    const data = new Uint8Array(analyser.frequencyBinCount);
+    analyser.getByteFrequencyData(data);
+
+    // Weight toward speech-relevant frequencies
+    let sum = 0, count = 0;
+    const top = Math.min(data.length, 64);
+    for (let i = 2; i < top; i++) { sum += data[i]; count++; }
+    const avg = count ? sum / count / 255 : 0;
+
+    const lit = Math.min(meterBars.length, Math.round(avg * meterBars.length * 2.4));
+    meterBars.forEach((bar, i) => {
+      bar.className = 'bar';
+      if (i < lit) {
+        if (i >= meterBars.length - 3) bar.classList.add('peak');
+        else if (i >= meterBars.length - 7) bar.classList.add('warn');
+        else bar.classList.add('on');
+      }
+      const baseH = 18 + (i / meterBars.length) * 10;
+      const onH = 30 + (i / meterBars.length) * 70;
+      bar.style.height = (i < lit ? onH : baseH) + '%';
+    });
+
+    animFrame = requestAnimationFrame(drawMeter);
+  }
+
+  async function startRecording() {
+    setError('');
+
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getDisplayMedia) {
+      setError('This browser does not support screen capture. Try Chrome, Edge, Firefox, or a recent Safari.');
+      return;
+    }
+
+    chosenMime = pickMimeType();
+    if (!chosenMime) {
+      setError('This browser cannot encode the recording. Try Chrome, Edge, or Firefox.');
+      return;
+    }
+
+    try {
+      // 1. Screen + optional system audio
+      displayStream = await navigator.mediaDevices.getDisplayMedia({
+        video: { frameRate: { ideal: 30, max: 60 } },
+        audio: useSys
+      });
+
+      // 2. Optional microphone
+      if (useMic) {
+        try {
+          micStream = await navigator.mediaDevices.getUserMedia({
+            audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true }
+          });
+        } catch (e) {
+          console.warn('Microphone unavailable:', e);
+          micStream = null;
+        }
+      }
+
+      // 3. Mix any audio sources via Web Audio API
+      const audioTracks = [];
+      const hasSysAudio = useSys && displayStream.getAudioTracks().length > 0;
+      const hasMicAudio = !!micStream;
+
+      if (hasSysAudio || hasMicAudio) {
+        audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        const dest = audioCtx.createMediaStreamDestination();
+
+        if (hasSysAudio) {
+          const src = audioCtx.createMediaStreamSource(
+            new MediaStream(displayStream.getAudioTracks())
+          );
+          src.connect(dest);
+        }
+        if (hasMicAudio) {
+          const src = audioCtx.createMediaStreamSource(micStream);
+          src.connect(dest);
+        }
+
+        // Tap the combined stream for visualization
+        analyser = audioCtx.createAnalyser();
+        analyser.fftSize = 256;
+        analyser.smoothingTimeConstant = 0.7;
+        const monitorSrc = audioCtx.createMediaStreamSource(dest.stream);
+        monitorSrc.connect(analyser);
+
+        audioTracks.push(...dest.stream.getAudioTracks());
+      }
+
+      combinedStream = new MediaStream([
+        ...displayStream.getVideoTracks(),
+        ...audioTracks
+      ]);
+
+      // 4. Live preview (muted to avoid feedback)
+      video.srcObject = combinedStream;
+      video.controls = false;
+      video.muted = true;
+      video.style.display = 'block';
+      empty.style.display = 'none';
+      try { await video.play(); } catch (_) {}
+
+      // 5. Stop if user clicks browser's "Stop sharing"
+      displayStream.getVideoTracks()[0].addEventListener('ended', () => {
+        if (state === 'recording') stopRecording();
+      });
+
+      // 6. Recorder
+      mediaRecorder = new MediaRecorder(combinedStream, { mimeType: chosenMime });
+      chunks = [];
+      mediaRecorder.ondataavailable = (e) => { if (e.data && e.data.size > 0) chunks.push(e.data); };
+      mediaRecorder.onstop = finalizeRecording;
+      mediaRecorder.start(1000);
+
+      // 7. Timer + meter
+      startTs = Date.now();
+      timer.textContent = '00:00:00';
+      timerInterval = setInterval(() => {
+        timer.textContent = fmtTime(Date.now() - startTs);
+      }, 250);
+      animFrame = requestAnimationFrame(drawMeter);
+
+      result.classList.remove('show');
+      setState('recording');
+
+    } catch (e) {
+      console.error(e);
+      cleanup();
+      if (e.name === 'NotAllowedError') {
+        setError('Screen capture permission was denied or cancelled.');
+      } else if (e.name === 'NotFoundError') {
+        setError('No screen or window was selected.');
+      } else {
+        setError('Could not start recording: ' + (e.message || e.name));
+      }
+    }
+  }
+
+  function stopRecording() {
+    if (mediaRecorder && mediaRecorder.state !== 'inactive') {
+      try { mediaRecorder.stop(); } catch (_) {}
+    }
+    if (timerInterval) { clearInterval(timerInterval); timerInterval = null; }
+    if (animFrame) { cancelAnimationFrame(animFrame); animFrame = null; }
+
+    if (displayStream) displayStream.getTracks().forEach(t => t.stop());
+    if (micStream) micStream.getTracks().forEach(t => t.stop());
+
+    if (audioCtx && audioCtx.state !== 'closed') audioCtx.close().catch(() => {});
+    audioCtx = null; analyser = null;
+
+    resetMeter();
+  }
+
+  function finalizeRecording() {
+    if (!chunks.length) {
+      setError('No data was recorded.');
+      setState('idle');
+      return;
+    }
+    const type = (mediaRecorder && mediaRecorder.mimeType) || chosenMime || 'video/webm';
+    recordedBlob = new Blob(chunks, { type });
+    if (recordedUrl) URL.revokeObjectURL(recordedUrl);
+    recordedUrl = URL.createObjectURL(recordedBlob);
+
+    // Switch video element to playback
+    video.srcObject = null;
+    video.src = recordedUrl;
+    video.muted = false;
+    video.controls = true;
+
+    const ext = type.includes('mp4') ? 'mp4' : 'webm';
+    const stamp = new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19);
+    const name = `screen-recording-${stamp}.${ext}`;
+    resultName.textContent = name;
+    resultMeta.textContent = `${fmtSize(recordedBlob.size)} · ${type.split(';')[0]}`;
+    downloadBtn.dataset.filename = name;
+    result.classList.add('show');
+
+    meta.textContent = `REEL · ${String(recordingCount).padStart(2, '0')} · ${ext.toUpperCase()}`;
+    recordingCount++;
+
+    setState('done');
+  }
+
+  function cleanup() {
+    if (timerInterval) { clearInterval(timerInterval); timerInterval = null; }
+    if (animFrame) { cancelAnimationFrame(animFrame); animFrame = null; }
+    if (displayStream) { displayStream.getTracks().forEach(t => t.stop()); displayStream = null; }
+    if (micStream) { micStream.getTracks().forEach(t => t.stop()); micStream = null; }
+    combinedStream = null;
+    if (audioCtx && audioCtx.state !== 'closed') audioCtx.close().catch(() => {});
+    audioCtx = null; analyser = null; mediaRecorder = null;
+    setState('idle');
+    resetMeter();
+  }
+
+  function reset() {
+    cleanup();
+    if (recordedUrl) { URL.revokeObjectURL(recordedUrl); recordedUrl = null; }
+    recordedBlob = null;
+    chunks = [];
+    video.removeAttribute('src');
+    video.srcObject = null;
+    video.controls = false;
+    video.muted = true;
+    video.style.display = 'none';
+    empty.style.display = 'block';
+    timer.textContent = '00:00:00';
+    result.classList.remove('show');
+    setError('');
+  }
+
+  // Wire up events
+  recordBtn.addEventListener('click', () => {
+    if (state === 'recording') stopRecording();
+    else { if (state === 'done') reset(); startRecording(); }
+  });
+
+  micToggle.addEventListener('click', () => {
+    if (state === 'recording') return;
+    useMic = !useMic;
+    micToggle.classList.toggle('on', useMic);
+  });
+  sysToggle.addEventListener('click', () => {
+    if (state === 'recording') return;
+    useSys = !useSys;
+    sysToggle.classList.toggle('on', useSys);
+  });
+
+  newBtn.addEventListener('click', reset);
+
+  downloadBtn.addEventListener('click', () => {
+    if (!recordedBlob || !recordedUrl) return;
+    const a = document.createElement('a');
+    a.href = recordedUrl;
+    a.download = downloadBtn.dataset.filename || 'recording.webm';
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+  });
+
+  // Keyboard: spacebar to toggle, Esc to stop
+  document.addEventListener('keydown', (e) => {
+    if (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA') return;
+    if (e.code === 'Space') {
+      e.preventDefault();
+      recordBtn.click();
+    } else if (e.code === 'Escape' && state === 'recording') {
+      stopRecording();
+    }
+  });
+
+  // Init
+  resetMeter();
+  setState('idle');
+})();
+</script>
+</body>
+</html>
