@@ -380,6 +380,45 @@ body::before {
 }
 .error.show { display: block; }
 
+.notice {
+  display: none;
+  margin-bottom: 24px;
+  padding: 14px 18px;
+  background: rgba(255, 138, 0, 0.05);
+  border: 1px solid rgba(255, 138, 0, 0.22);
+  border-radius: 10px;
+  gap: 14px;
+  align-items: flex-start;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 11px;
+  letter-spacing: 0.04em;
+  line-height: 1.65;
+  color: var(--text-dim);
+}
+.notice.show { display: flex; }
+.notice .glyph {
+  flex-shrink: 0;
+  font-family: 'Fraunces', serif;
+  font-style: italic;
+  font-weight: 300;
+  font-size: 22px;
+  line-height: 1;
+  color: var(--live);
+  margin-top: -2px;
+}
+.notice strong {
+  color: var(--live);
+  font-weight: 500;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+.notice.strong {
+  background: rgba(255, 45, 32, 0.06);
+  border-color: rgba(255, 45, 32, 0.3);
+}
+.notice.strong .glyph,
+.notice.strong strong { color: var(--record); }
+
 .footer {
   margin-top: 24px;
   text-align: center;
@@ -402,6 +441,8 @@ body::before {
 .bezel > *:nth-child(5) { animation-delay: 0.45s; }
 .bezel > *:nth-child(6) { animation-delay: 0.55s; }
 .bezel > *:nth-child(7) { animation-delay: 0.65s; }
+.bezel > *:nth-child(8) { animation-delay: 0.75s; }
+.bezel > *:nth-child(9) { animation-delay: 0.85s; }
 
 @media (max-width: 640px) {
   .bezel { padding: 24px 20px; border-radius: 18px; }
@@ -428,6 +469,29 @@ body::before {
     <h1 class="headline">Capture<br><span class="em">the moment.</span></h1>
     <p class="subhead">Browser-native screen recorder · video + audio · stays on your device</p>
 
+    <div class="notice" id="notice">
+      <span class="glyph">!</span>
+      <span>
+        <strong>Desktop browser required.</strong><br>
+        Screen capture is not supported on iOS Safari, Chrome on iOS, or most mobile browsers. For best results, open this on a computer running Chrome, Edge, or Firefox.
+      </span>
+    </div>
+
+    <div class="controls">
+      <button class="btn-record" id="recordBtn">
+        <span class="knob"></span>
+        <span id="recordLabel">Begin Recording</span>
+      </button>
+      <div class="toggle-group">
+        <button class="toggle on" id="micToggle">
+          <span class="indicator"></span><span>Mic</span>
+        </button>
+        <button class="toggle on" id="sysToggle">
+          <span class="indicator"></span><span>System</span>
+        </button>
+      </div>
+    </div>
+
     <div class="stage" id="stage">
       <video id="video" playsinline muted style="display: none;"></video>
       <div class="stage-empty" id="empty">
@@ -447,21 +511,6 @@ body::before {
       <div class="telem">
         <span class="telem-label">Audio Level</span>
         <div class="meter" id="meter"></div>
-      </div>
-    </div>
-
-    <div class="controls">
-      <button class="btn-record" id="recordBtn">
-        <span class="knob"></span>
-        <span id="recordLabel">Begin Recording</span>
-      </button>
-      <div class="toggle-group">
-        <button class="toggle on" id="micToggle">
-          <span class="indicator"></span><span>Mic</span>
-        </button>
-        <button class="toggle on" id="sysToggle">
-          <span class="indicator"></span><span>System</span>
-        </button>
       </div>
     </div>
 
@@ -832,6 +881,41 @@ body::before {
   // Init
   resetMeter();
   setState('idle');
+
+  // Detect mobile / unsupported environments
+  function isMobileDevice() {
+    if (navigator.userAgentData && typeof navigator.userAgentData.mobile === 'boolean') {
+      return navigator.userAgentData.mobile;
+    }
+    const ua = navigator.userAgent || '';
+    if (/iPhone|iPad|iPod|Android|Mobile|webOS|BlackBerry|IEMobile|Opera Mini/i.test(ua)) {
+      return true;
+    }
+    // Fallback: touch-only device with no fine pointer
+    if (window.matchMedia && window.matchMedia('(pointer: coarse)').matches &&
+        !window.matchMedia('(pointer: fine)').matches) {
+      return true;
+    }
+    return false;
+  }
+
+  const notice = document.getElementById('notice');
+  const supportsCapture = !!(navigator.mediaDevices && navigator.mediaDevices.getDisplayMedia);
+  const onMobile = isMobileDevice();
+
+  if (!supportsCapture) {
+    // Hard block — API missing entirely
+    notice.classList.add('show', 'strong');
+    notice.querySelector('span:last-child').innerHTML =
+      '<strong>Not supported in this browser.</strong><br>' +
+      'Screen capture is unavailable here. Please open this page on a desktop browser like Chrome, Edge, or Firefox.';
+    recordBtn.disabled = true;
+    recordBtn.style.opacity = '0.4';
+    recordBtn.style.cursor = 'not-allowed';
+  } else if (onMobile) {
+    // API may exist (some Android Chrome) but mobile experience is poor — soft warning
+    notice.classList.add('show');
+  }
 })();
 </script>
 </body>
